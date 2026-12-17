@@ -111,15 +111,29 @@ bash ../custom/patch-wasm-vips.sh "$DIR"
         echo "Expected libvips install command not found in $BUILD_FILE" >&2
         exit 1
       }
-      awk '
+      if [[ ${PLATFORM} == linux-ppc64le ]]; then
+        awk '
       /meson install -C _build --tag runtime,devel/ {
         print
-        print "bash ${PACKAGE}/custom/extra/check-libvips-symbols.sh ${TARGET}/lib/${VIPS_CPP_DEP} ${PACKAGE}/custom/extra/glib_wrapper.h"
+        print "# TEMPORARY - START: Drop after vips_g_free is exported on PPC64LE."
+        print "bash ${PACKAGE}/custom/extra/check-libvips-symbols.sh ${TARGET}/lib/${VIPS_CPP_DEP} ${PACKAGE}/custom/extra/glib_wrapper.h ${PLATFORM} vips_g_free"
+        print "# TEMPORARY - END"
         print "# sharp-custom: verify isolated GLib ABI"
         next
       }
       { print }
       ' "$BUILD_FILE" > /tmp/posix.sh.tmp && mv /tmp/posix.sh.tmp "$BUILD_FILE"
+      else
+        awk '
+      /meson install -C _build --tag runtime,devel/ {
+        print
+        print "bash ${PACKAGE}/custom/extra/check-libvips-symbols.sh ${TARGET}/lib/${VIPS_CPP_DEP} ${PACKAGE}/custom/extra/glib_wrapper.h ${PLATFORM}"
+        print "# sharp-custom: verify isolated GLib ABI"
+        next
+      }
+      { print }
+      ' "$BUILD_FILE" > /tmp/posix.sh.tmp && mv /tmp/posix.sh.tmp "$BUILD_FILE"
+      fi
       grep -q 'sharp-custom: verify isolated GLib ABI' "$BUILD_FILE" || exit 1
     fi
 
