@@ -7,7 +7,20 @@
 extern "C" {
 #endif
 
-#define VIPS_G_WRAPPER_EXPORT __attribute__((visibility("default")))
+#if defined(__has_attribute)
+#if __has_attribute(retain)
+#define VIPS_G_WRAPPER_RETAIN __attribute__((retain))
+#else
+#define VIPS_G_WRAPPER_RETAIN
+#endif
+#elif defined(__GNUC__) && __GNUC__ >= 11
+#define VIPS_G_WRAPPER_RETAIN __attribute__((retain))
+#else
+#define VIPS_G_WRAPPER_RETAIN
+#endif
+
+#define VIPS_G_WRAPPER_EXPORT \
+  __attribute__((visibility("default"), used)) VIPS_G_WRAPPER_RETAIN
 
 VIPS_G_WRAPPER_EXPORT gpointer vips_g_object_ref(gpointer object);
 VIPS_G_WRAPPER_EXPORT void vips_g_object_unref(gpointer object);
