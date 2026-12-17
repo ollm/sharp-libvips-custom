@@ -58,79 +58,45 @@ bash ../custom/patch-wasm-vips.sh "$DIR"
     # Linux and macOS
     BUILD_FILE="build/posix.sh"
 
-    if [[ ${PLATFORM} == linux-* ]] && ! grep -q 'sharp-custom: build against GLib 2.72' "$BUILD_FILE"; then
+    if [[ ${PLATFORM} == linux-* || ${PLATFORM} == linuxmusl-* ]] && ! grep -q 'sharp-custom: isolate GLib symbols' "$BUILD_FILE"; then
+      grep -Fq 'cd ${DEPS}/vips' "$BUILD_FILE" || {
+        echo "Expected libvips source directory command not found in $BUILD_FILE" >&2
+        exit 1
+      }
+      grep -Fq 'printf "{local:g_param_spec_types;};" > vips.map' "$BUILD_FILE" || {
+        echo "Expected libvips symbol-map command not found in $BUILD_FILE" >&2
+        exit 1
+      }
+      sed -i.bak 's|printf "{local:g_param_spec_types;};" > vips.map|printf "{global: vips_*; _Z*; local: *;};" > vips.map|' "$BUILD_FILE"
       awk '
-      {
+      /cd \$\{DEPS\}\/vips/ {
         print
-        if ($0 == "    LINUX=true") {
-          print "    # sharp-custom: build against GLib 2.72"
-          print "    VERSION_GLIB=2.72.0"
-        }
-      }
-      ' "$BUILD_FILE" > /tmp/posix.sh.tmp && mv /tmp/posix.sh.tmp "$BUILD_FILE"
-      grep -q -- '--force-fallback-for=gvdb -Dintrospection=disabled' "$BUILD_FILE" || {
-        echo "Expected GLib introspection option not found in $BUILD_FILE" >&2
-        exit 1
-      }
-      sed -i.bak 's/--force-fallback-for=gvdb -Dintrospection=disabled/--force-fallback-for=gvdb/' "$BUILD_FILE"
-      rm -f "${BUILD_FILE}.bak"
-    fi
-
-    if [[ ${PLATFORM} == linux-* ]] && ! grep -q 'sharp-custom: use Pango 1.54.0 with GLib 2.72' "$BUILD_FILE"; then
-      grep -q 'VERSION_GLIB=2.72.0' "$BUILD_FILE" || {
-        echo "Expected GLib 2.72 version assignment not found in $BUILD_FILE" >&2
-        exit 1
-      }
-      awk '
-      {
-        print
-        if ($0 == "    VERSION_GLIB=2.72.0") {
-          print "    # sharp-custom: use Pango 1.54.0 with GLib 2.72"
-          print "    VERSION_PANGO=1.54.0"
-        }
-      }
-      ' "$BUILD_FILE" > /tmp/posix.sh.tmp && mv /tmp/posix.sh.tmp "$BUILD_FILE"
-      grep -q 'sharp-custom: use Pango 1.54.0 with GLib 2.72' "$BUILD_FILE" || exit 1
-    fi
-
-    if [[ ${PLATFORM} == linux-* ]] && ! grep -q 'sharp-custom: use GLib 2.72-compatible GRegex patch' "$BUILD_FILE"; then
-      grep -q 'glib-without-gregex.patch' "$BUILD_FILE" || {
-        echo "Expected upstream GRegex patch command not found in $BUILD_FILE" >&2
-        exit 1
-      }
-      awk '
-      /glib-without-gregex\.patch/ {
-        print "  # sharp-custom: use GLib 2.72-compatible GRegex patch"
-        print "  patch -p1 < ${PACKAGE}/custom/glib-2.72-no-regex.patch"
+        print "bash ${PACKAGE}/custom/extra/patch-libvips-source.sh ${DEPS}/vips"
+        print "# sharp-custom: isolate GLib symbols"
         next
       }
       { print }
       ' "$BUILD_FILE" > /tmp/posix.sh.tmp && mv /tmp/posix.sh.tmp "$BUILD_FILE"
-      grep -q 'sharp-custom: use GLib 2.72-compatible GRegex patch' "$BUILD_FILE" || exit 1
+      rm -f "${BUILD_FILE}.bak"
+      grep -Fq 'printf "{global: vips_*; _Z*; local: *;};" > vips.map' "$BUILD_FILE" || exit 1
+      grep -q 'sharp-custom: isolate GLib symbols' "$BUILD_FILE" || exit 1
     fi
 
-    if [[ ${PLATFORM} == linux-* ]] && ! grep -q 'sharp-custom: use system GLib at runtime' "$BUILD_FILE"; then
-      # Build GLib shared so libvips can use the host's GLib at runtime.
-      sed -i.bak \
-        -e '/mkdir \${DEPS}\/glib/,/mkdir \${DEPS}\/xml2/s/--default-library=static/--default-library=shared/' \
-        -e '/mkdir \${DEPS}\/glib/,/mkdir \${DEPS}\/xml2/s/--tag bin-devel,devel/--tag bin-devel,devel,runtime/' \
-        "$BUILD_FILE"
-      rm -f "${BUILD_FILE}.bak"
-
-      # Keep the generated GLib libraries out of the Linux package.
-      awk '
-      {
-        print
-        if (index($0, "base_dep=$(basename $dep)") > 0) {
-          print "    # sharp-custom: use system GLib at runtime"
-          print "    if [ \"$LINUX\" = true ]; then"
-          print "      case \"$base_dep\" in"
-          print "        libglib-2.0.so*|libgobject-2.0.so*|libgmodule-2.0.so*|libgio-2.0.so*|libgthread-2.0.so*) continue ;;"
-          print "      esac"
-          print "    fi"
-        }
+    if [[ ${PLATFORM} == linux-* || ${PLATFORM} == linuxmusl-* ]] && ! grep -q 'sharp-custom: verify isolated GLib ABI' "$BUILD_FILE"; then
+      grep -q 'meson install -C _build --tag runtime,devel' "$BUILD_FILE" || {
+        echo "Expected libvips install command not found in $BUILD_FILE" >&2
+        exit 1
       }
+      awk '
+      /meson install -C _build --tag runtime,devel/ {
+        print
+        print "bash ${PACKAGE}/custom/extra/check-libvips-symbols.sh ${TARGET}/lib/${VIPS_CPP_DEP} ${PACKAGE}/custom/extra/glib_wrapper.h"
+        print "# sharp-custom: verify isolated GLib ABI"
+        next
+      }
+      { print }
       ' "$BUILD_FILE" > /tmp/posix.sh.tmp && mv /tmp/posix.sh.tmp "$BUILD_FILE"
+      grep -q 'sharp-custom: verify isolated GLib ABI' "$BUILD_FILE" || exit 1
     fi
 
     # Exit early if already patched

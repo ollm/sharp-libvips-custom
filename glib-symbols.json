@@ -1,0 +1,121 @@
+{
+  "targetVersions": {
+    "sharp": "0.35.6",
+    "sharpLibvips": "1.3.5",
+    "libvips": "8.18.8",
+    "glib": "2.91.0"
+  },
+  "wrappers": [
+    {
+      "symbol": "g_object_ref",
+      "wrapper": "vips_g_object_ref",
+      "sourceReferences": ["g_object_ref"],
+      "reason": "VImage8.h creates VObject references to libvips-owned GObjects; the refcount must use the private GLib instance."
+    },
+    {
+      "symbol": "g_object_unref",
+      "wrapper": "vips_g_object_unref",
+      "sourceReferences": ["g_object_unref"],
+      "reason": "VImage8.h releases references created by the private-GLib g_object_ref; keep ref/unref paired."
+    },
+    {
+      "symbol": "g_value_unset",
+      "wrapper": "vips_g_value_unset",
+      "sourceReferences": ["g_value_unset"],
+      "addonReferenceRequired": false,
+      "reason": "VOption::Pair in VImage8.h clears GValues whose type registry belongs to libvips's private GLib."
+    },
+    {
+      "symbol": "g_malloc",
+      "wrapper": "vips_g_malloc",
+      "sourceReferences": ["g_malloc"],
+      "reason": "Sharp allocates metadata and ICC buffers with GLib; these buffers must be released by the matching private-GLib allocator."
+    },
+    {
+      "symbol": "g_free",
+      "wrapper": "vips_g_free",
+      "sourceReferences": ["g_free"],
+      "reason": "Sharp frees both metadata buffers and GetProfile's g_malloc allocation; both deallocation sites must pair with vips_g_malloc."
+    },
+    {
+      "symbol": "g_signal_connect_data",
+      "wrapper": "vips_g_signal_connect_data",
+      "sourceReferences": ["g_signal_connect", "g_signal_connect_data"],
+      "reason": "Sharp connects signals on a private-GLib VipsImage; g_signal_connect is a macro for this ABI function."
+    },
+    {
+      "symbol": "g_log_set_handler",
+      "wrapper": "vips_g_log_set_handler",
+      "sourceReferences": ["g_log_set_handler"],
+      "reason": "Register the VIPS warning callback in the same private GLib log registry used by libvips."
+    },
+    {
+      "symbol": "g_utf8_validate",
+      "wrapper": "vips_g_utf8_validate",
+      "sourceReferences": ["g_utf8_validate"],
+      "reason": "Sharp validates XMP data; route the call to the library's private GLib rather than a process-level copy."
+    }
+  ],
+  "ignored": [
+    {
+      "symbol": "g_assert",
+      "reason": "A GLib macro in VImage8.h, not an exported function; Sharp's binding.gyp defines G_DISABLE_ASSERT so it emits no runtime GLib reference."
+    },
+    {
+      "symbol": "g_strdup",
+      "reason": "Appears only in the VIPS_FREE macro body in memory.h; Sharp does not invoke that macro, and the addon-symbol audit rejects it if it ever emits an undefined reference."
+    },
+    {
+      "symbol": "g_param_spec_object",
+      "reason": "Used only by the VIPS_ARG_OBJECT macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_object_class_install_property",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_boolean",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_double",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_boxed",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_int",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_uint64",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_enum",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_flags",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_string",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_param_spec_pointer",
+      "reason": "Used only by the VIPS_ARG_* macro definitions in object.h for libvips operation registration; Sharp does not invoke these definitions."
+    },
+    {
+      "symbol": "g_once",
+      "reason": "Appears only in the VIPS_ONCE macro body in util.h; Sharp does not invoke this libvips-internal macro."
+    },
+    {
+      "symbol": "g_warning",
+      "reason": "Appears only in vips_check_abi's inline implementation in vips.h, which Sharp does not call; the addon-symbol audit rejects any emitted undefined reference."
+    }
+  ]
+}
