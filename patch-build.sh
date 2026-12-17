@@ -106,17 +106,14 @@ bash ../custom/patch-wasm-vips.sh "$DIR"
       grep -q 'sharp-custom: isolate GLib symbols' "$BUILD_FILE" || exit 1
     fi
 
-    if [[ ${PLATFORM} == linux-* || ${PLATFORM} == linuxmusl-* ]] && ! grep -q 'sharp-custom: retain GLib wrappers' "$BUILD_FILE"; then
+    if [[ ${PLATFORM} == linux-* || ${PLATFORM} == linuxmusl-* ]] && ! grep -Fq -- '-Wl,-u,vips_g_free' "$BUILD_FILE"; then
       grep -Fq '${LINUX:+-Dcpp_link_args="$LDFLAGS -Wl,-Bsymbolic-functions -Wl,--version-script=$DEPS/vips/vips.map $EXCLUDE_LIBS"}' "$BUILD_FILE" || {
         echo "Expected libvips C++ linker arguments not found in $BUILD_FILE" >&2
         exit 1
       }
+      # Root every wrapper so --gc-sections cannot discard the externally used entrypoints.
       sed -i.bak 's|\$EXCLUDE_LIBS"}|$EXCLUDE_LIBS -Wl,-u,vips_g_free -Wl,-u,vips_g_malloc -Wl,-u,vips_g_object_ref -Wl,-u,vips_g_object_unref -Wl,-u,vips_g_value_unset -Wl,-u,vips_g_signal_connect_data -Wl,-u,vips_g_log_set_handler -Wl,-u,vips_g_utf8_validate"}|' "$BUILD_FILE"
-      sed -i.bak '/cpp_link_args=/i\
-  # sharp-custom: retain GLib wrappers when --gc-sections is enabled
-' "$BUILD_FILE"
       rm -f "${BUILD_FILE}.bak"
-      grep -q 'sharp-custom: retain GLib wrappers' "$BUILD_FILE" || exit 1
       grep -Fq -- '-Wl,-u,vips_g_free' "$BUILD_FILE" || exit 1
       grep -Fq -- '-Wl,-u,vips_g_utf8_validate' "$BUILD_FILE" || exit 1
     fi
