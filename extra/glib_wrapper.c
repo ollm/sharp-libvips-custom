@@ -49,3 +49,17 @@ gboolean vips_g_utf8_validate(
 ) {
   return g_utf8_validate(str, max_len, end);
 }
+
+typedef void (*VipsGWrapperReference)(void);
+
+__attribute__((visibility("default"), used))
+VipsGWrapperReference const vips_wrapper_references[] = {
+  (VipsGWrapperReference)vips_g_object_ref,
+  (VipsGWrapperReference)vips_g_object_unref,
+  (VipsGWrapperReference)vips_g_value_unset,
+  (VipsGWrapperReference)vips_g_malloc,
+  (VipsGWrapperReference)vips_g_free,
+  (VipsGWrapperReference)vips_g_signal_connect_data,
+  (VipsGWrapperReference)vips_g_log_set_handler,
+  (VipsGWrapperReference)vips_g_utf8_validate
+};
