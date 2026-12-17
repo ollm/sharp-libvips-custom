@@ -35,6 +35,30 @@ case ${PLATFORM} in
     ;;
   dev-wasm32)
     BUILD_FILE="build/wasm.sh"
+    # TEMPORARY - START: Remove when upstream provides a wasm-vips tag for libvips 8.18.8.
+    WASM_VIPS_REF="4c22ba3f0772725e24644a5c66f013b719f7db70"
+
+    if grep -Fq 'VERSION_WASM_VIPS="${1:-master}"' "$BUILD_FILE"; then
+      sed -i.bak "s|VERSION_WASM_VIPS=\"\${1:-master}\"|VERSION_WASM_VIPS=\"\${1:-${WASM_VIPS_REF}}\"|" "$BUILD_FILE"
+      rm -f "${BUILD_FILE}.bak"
+    elif grep -Fq 'VERSION_WASM_VIPS="${WASM_VIPS_REF:-${1:-master}}"' "$BUILD_FILE"; then
+      sed -i.bak "s|VERSION_WASM_VIPS=\"\${WASM_VIPS_REF:-\${1:-master}}\"|VERSION_WASM_VIPS=\"\${1:-${WASM_VIPS_REF}}\"|" "$BUILD_FILE"
+      rm -f "${BUILD_FILE}.bak"
+    fi
+    grep -Fq "VERSION_WASM_VIPS=\"\${1:-${WASM_VIPS_REF}}\"" "$BUILD_FILE" || {
+      echo "Expected wasm-vips version setting not found in $BUILD_FILE" >&2
+      exit 1
+    }
+
+    if grep -Fq 'git clone -b ${VERSION_WASM_VIPS} --depth 1 https://github.com/kleisauke/wasm-vips.git "${DIR}"' "$BUILD_FILE"; then
+      sed -i.bak 's|git clone -b ${VERSION_WASM_VIPS} --depth 1 https://github.com/kleisauke/wasm-vips.git "${DIR}"|# TEMPORARY - START\n# sharp-custom: fetch pinned wasm-vips ref\n  git init "${DIR}"\n  git -C "${DIR}" remote add origin https://github.com/kleisauke/wasm-vips.git\n  git -C "${DIR}" fetch --depth 1 origin "${VERSION_WASM_VIPS}"\n  git -C "${DIR}" checkout --detach FETCH_HEAD\n# TEMPORARY - END|' "$BUILD_FILE"
+      rm -f "${BUILD_FILE}.bak"
+    fi
+    grep -Fq '# sharp-custom: fetch pinned wasm-vips ref' "$BUILD_FILE" || {
+      echo "Expected wasm-vips clone command not found in $BUILD_FILE" >&2
+      exit 1
+    }
+    # TEMPORARY - END
 
     # Exit early if already patched
     grep -q 'patch-wasm-vips.sh' "$BUILD_FILE" && exit 0
