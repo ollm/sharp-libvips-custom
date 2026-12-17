@@ -13,7 +13,7 @@ Built from: [`lovell/sharp-libvips`](https://github.com/lovell/sharp-libvips/)
 > [!WARNING]
 > Prefer the official Sharp binaries unless you specifically need these features.
 
-Linux glibc binaries use the host system's GLib 2.72 or later at runtime, which must be available on the target system. They are built with Pango 1.54.0 because newer Pango releases require a newer GLib. Linux musl binaries include GLib. This is a temporary workaround for https://github.com/electron/electron/issues/46323.
+Linux binaries include libvips' private GLib. GLib/GObject symbols are hidden from the public ABI, and the small set Sharp needs is exposed through `vips_g_*` wrappers. This is a temporary workaround for https://github.com/electron/electron/issues/46323. The symbol-isolation approach was informed by [janhapke/sharp-electron](https://github.com/janhapke/sharp-electron), adapted to the versions used here, this implementation does not depend on `@janhapke/sharp-electron`.
 
 ## Usage
 

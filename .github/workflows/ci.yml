@@ -19,9 +19,40 @@ on:
       - ready_for_review
 permissions: {}
 jobs:
+  audit-glib-symbols:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: lovell/sharp-libvips
+          ref: ${{ env.SHARP_LIBVIPS_TAG }}
+          path: sharp-libvips
+      - uses: actions/checkout@v6
+        with:
+          repository: lovell/sharp
+          ref: v0.35.6
+          path: sharp
+      - uses: actions/checkout@v6
+        with:
+          path: custom
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Audit Sharp and libvips headers
+        run: |
+          VERSION_VIPS=$(node -p "require('./custom/glib-symbols.json').targetVersions.libvips")
+          VERSION_SHARP=$(node -p "require('./custom/glib-symbols.json').targetVersions.sharp")
+          test "$(node -p "require('./sharp/package.json').version")" = "$VERSION_SHARP"
+          test "$(sed -n 's/^VERSION_VIPS=//p' sharp-libvips/versions.properties)" = "$VERSION_VIPS"
+          mkdir vips-source
+          curl --fail --location --silent --show-error "https://github.com/libvips/libvips/releases/download/v${VERSION_VIPS}/vips-${VERSION_VIPS}.tar.xz" | tar xJ --strip-components=1 -C vips-source
+          node custom/check-glib-symbols.js --sharp-root sharp --vips-root vips-source
   build:
     permissions:
       contents: read
+    needs: audit-glib-symbols
     name: build-${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     strategy:
