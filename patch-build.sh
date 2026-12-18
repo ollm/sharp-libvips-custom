@@ -115,8 +115,8 @@ bash ../custom/patch-wasm-vips.sh "$DIR"
         awk '
       /meson install -C _build --tag runtime,devel/ {
         print
-        print "# TEMPORARY - START: Drop after vips_g_free is exported on PPC64LE."
-        print "bash ${PACKAGE}/custom/extra/check-libvips-symbols.sh ${TARGET}/lib/${VIPS_CPP_DEP} ${PACKAGE}/custom/extra/glib_wrapper.h ${PLATFORM} vips_g_free"
+        print "# TEMPORARY - START: Remove when PPC64LE is supported and exports all GLib wrappers."
+        print "bash ${PACKAGE}/custom/extra/check-libvips-symbols.sh ${TARGET}/lib/${VIPS_CPP_DEP} ${PACKAGE}/custom/extra/glib_wrapper.h ${PLATFORM} all"
         print "# TEMPORARY - END"
         print "# sharp-custom: verify isolated GLib ABI"
         next

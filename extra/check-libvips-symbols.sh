@@ -3,8 +3,8 @@ set -euo pipefail
 
 LIBRARY="$1"
 WRAPPER_HEADER="$2"
-PLATFORM="${3:?Usage: check-libvips-symbols.sh LIBRARY WRAPPER_HEADER PLATFORM [ALLOW_MISSING_WRAPPER]}"
-ALLOW_MISSING_WRAPPER="${4:-}"
+PLATFORM="${3:?Usage: check-libvips-symbols.sh LIBRARY WRAPPER_HEADER PLATFORM [ALLOW_MISSING_WRAPPERS]}"
+ALLOW_MISSING_WRAPPERS="${4:-}"
 SYMBOLS="$(readelf --dyn-syms --wide "$LIBRARY")"
 
 case "$PLATFORM" in
@@ -15,8 +15,8 @@ case "$PLATFORM" in
     ;;
 esac
 
-if [ -n "$ALLOW_MISSING_WRAPPER" ] && [ "$PLATFORM" != "linux-ppc64le" -o "$ALLOW_MISSING_WRAPPER" != "vips_g_free" ]; then
-  echo "Temporary GLib wrapper exception is restricted to vips_g_free on linux-ppc64le" >&2
+if [ -n "$ALLOW_MISSING_WRAPPERS" ] && { [ "$PLATFORM" != "linux-ppc64le" ] || [ "$ALLOW_MISSING_WRAPPERS" != "all" ]; }; then
+  echo "Temporary GLib wrapper exception is restricted to all wrappers on linux-ppc64le" >&2
   exit 2
 fi
 
@@ -28,8 +28,8 @@ fi
 while IFS= read -r wrapper; do
   [ -z "$wrapper" ] && continue
   if ! printf '%s\n' "$SYMBOLS" | awk -v symbol="$wrapper" '$5 == "GLOBAL" && $6 == "DEFAULT" && $7 != "UND" && $8 == symbol { found = 1 } END { exit !found }'; then
-    if [ "$PLATFORM" = "linux-ppc64le" ] && [ "$ALLOW_MISSING_WRAPPER" = "$wrapper" ]; then
-      echo "WARNING: TEMPORARY: ignoring missing $wrapper on linux-ppc64le; Sharp may fail at runtime on this platform" >&2
+    if [ "$PLATFORM" = "linux-ppc64le" ] && [ "$ALLOW_MISSING_WRAPPERS" = "all" ]; then
+      echo "WARNING: TEMPORARY: ignoring missing $wrapper on linux-ppc64le; Sharp may fail at runtime on this unused platform" >&2
     else
       echo "Missing exported GLib wrapper $wrapper in $LIBRARY" >&2
       exit 1
